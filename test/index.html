@@ -13,7 +13,7 @@ h1{font-size:26px;margin:4px 0 10px;letter-spacing:-.5px}
 button{font:inherit;font-weight:600;color:var(--ink);background:var(--card);border:2px solid var(--ln);border-radius:10px;padding:9px 14px;cursor:pointer}
 button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 button:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
-canvas{width:100%;height:auto;display:block;border-radius:12px;border:2px solid var(--ln);background:#000}
+canvas{touch-action:none;width:100%;height:auto;display:block;border-radius:12px;border:2px solid var(--ln);background:#000}
 .card{background:var(--card);border:2px solid var(--ln);border-radius:12px;padding:10px 14px;margin:10px 0}
 small{color:var(--mut)}
 .pads{display:flex;gap:14px;flex-wrap:wrap;justify-content:space-around;margin:6px 0}
@@ -139,6 +139,8 @@ upd(dt){g.t-=dt;
    p.fx=ux*Math.cos(e)-uy*Math.sin(e);p.fy=ux*Math.sin(e)+uy*Math.cos(e);f=R()<.07;b=R()<.006}
   else{mx=(K[k.r]?1:0)-(K[k.l]?1:0);my=(K[k.d]?1:0)-(K[k.u]?1:0);f=K[k.f];b=J[k.b];
    if(mx||my){const d=Math.hypot(mx,my);p.fx=mx/d;p.fy=my/d}}
+  if(i==0&&TCH){if(TCH.on&&performance.now()-TCH.t0>180){const dx=TCH.x-p.x,dy=TCH.y-p.y,d=Math.hypot(dx,dy);if(d>12){mx=dx/d;my=dy/d;p.fx=mx;p.fy=my}}
+   if(TCH.shot){const dx=TCH.shot.x-p.x,dy=TCH.shot.y-p.y,d=Math.hypot(dx,dy)||1;p.fx=dx/d;p.fy=dy/d;f=1;p.cd=Math.min(p.cd,0);TCH.shot=null}}
   const v=mx||my?200/Math.hypot(mx,my):0;
   for(const ax of[0,1]){const nx=p.x+(ax?0:mx*v*dt),ny=p.y+(ax?my*v*dt:0),
    cx=Math.max(22,Math.min(W-22,nx)),cy=Math.max(22,Math.min(H-22,ny));
@@ -168,7 +170,7 @@ function pad(){
  let h='';
  if(TP){h+='<div class=pads>';
   for(let p=0;p<N;p++){let s;
-   if(G=='arena'){const k=KB[p];s=`<div class=dp><i></i>${b('▲',k.u)}<i></i>${b('◀',k.l)}${b('▼',k.d)}${b('▶',k.r)}</div><div class=pr>${b('🔫 Střelba',k.f)}${b('🧱 Zeď',k.b)}</div>`}
+   if(G=='arena'){s=b('🧱 Postavit zeď',KB[p].b)}
    else s=PADS[G](p).map(([l,k])=>b(l,k)).join('');
    h+=`<div class=pp><small>${nm(p)}</small><div class=pr>${s}</div></div>`}
   h+='</div>'}
@@ -178,6 +180,12 @@ $('#pad').addEventListener('pointerdown',e=>pk(e,1));
 ['pointerup','pointercancel','lostpointercapture'].forEach(t=>$('#pad').addEventListener(t,e=>pk(e,0)));
 $('#pad').addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('pointerdown',()=>{J.Space=1});
+let TCH=null;
+const cp=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}};
+cv.addEventListener('pointerdown',e=>{if(G!='arena'||st!='play')return;cv.setPointerCapture(e.pointerId);TCH={on:1,t0:performance.now(),...cp(e)}});
+cv.addEventListener('pointermove',e=>{if(TCH&&TCH.on)Object.assign(TCH,cp(e))});
+cv.addEventListener('pointerup',()=>{if(!TCH||!TCH.on)return;TCH.on=0;if(performance.now()-TCH.t0<250)TCH.shot={x:TCH.x,y:TCH.y}});
+cv.addEventListener('pointercancel',()=>{TCH=null});
 let last=0;
 function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;
  if(st=='play')games[G].upd(dt);
@@ -188,6 +196,6 @@ function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;
  for(const k in J)delete J[k];requestAnimationFrame(loop)}
 HELP.run='<b>🦖 Skákačka</b> – překonávejte překážky. Tlačítkem ⤒ Skok přeskakujte kostky a zdi, pod modré závěsné bariéry se skrčte (držte ⤓ Úhyb). Skóre je počet překonaných překážek, hra se postupně zrychluje.';
 HELP.race='<b>🏎️ Závody</b> – proti počítači. Držte Plyn, ale pozor na přehřátí motoru (pak chvíli stojíte). Nitro (jednou za 6 s) vás vždy zrychlí. Oleje zpomalují, modré pruhy zrychlují.';
-HELP.arena='<b>🔫 Aréna</b> – souboj s počítačem na 40 s. Střílíte tam, kam se díváte (podle posledního pohybu). Můžete mít postavené nejvýše 3 zdi, každá zmizí po 10 s. Počítají se zásahy.';
+HELP.arena='<b>🔫 Aréna</b> – souboj s počítačem na 40 s. <b>Dotkněte se plochy a držte</b> – tank jede tím směrem. <b>Rychlé klepnutí</b> = výstřel směrem k místu klepnutí (rána se trochu náhodně odchýlí). Tlačítkem Postavit zeď postavíte zeď před sebe (nejvýše 3, každá zmizí po 10 s). Počítají se zásahy.';
 reset();requestAnimationFrame(loop);
 </script></body></html>
